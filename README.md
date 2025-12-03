@@ -189,13 +189,11 @@ GitHub Actions автоматически проверяет безопасно�
 
 ## Bandit
 
-(пример скрина)
-
-<img width="516" src="https://github.com/user-attachments/assets/192a9d82-ebfb-4a9c-a663-8c3dce44978e"/>
+![Bandit Report](./images/bandit.png)
 
 ## 🛠 OWASP Dependency Check
 
-<img width="1911" src="https://github.com/user-attachments/assets/f42cc911-4b2c-4e72-9d26-2bd31cdb3f92"/>
+![OWASP Report](./images/owasp.png)
 
 ---
 
