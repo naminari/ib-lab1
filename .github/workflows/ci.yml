@@ -32,7 +32,7 @@ jobs:
           bandit -r . \
             --format json \
             --output bandit-report.json \
-            --skip B603,B607,B404, B101 \
+            --skip B603,B607,B404,B101 \
             --exit-zero
           echo "✅ Bandit report generated"
 
