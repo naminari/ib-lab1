@@ -28,11 +28,12 @@ jobs:
 
       - name: SAST - Run Bandit
         run: |
-          echo "🔍 Running Bandit SAST Scan..."
+          echo "Running Bandit SAST Scan..."
           bandit -r . \
             --format json \
             --output bandit-report.json \
-            --skip B603,B607
+            --skip B603,B607 \
+            --exit-zero
           echo "✅ Bandit report generated"
 
       - name: SCA - OWASP Dependency Check

@@ -1,52 +1,229 @@
-# Secure REST API (Flask) — учебный проект
+# Flask Secure API — Авторизация, JWT, CI/CD и Security Pipeline
 
-## Описание
-Простой защищённый REST API на Flask с JWT-аутентификацией и минимальными мерами защиты:
-- `/auth/login` — POST. Принимает JSON `{ "username": "...", "password": "..." }`. Возвращает JWT access token.
-- `/api/data` — GET. Возвращает список пользователей (только для авторизованных).
-- `/api/posts` — GET. Простой защищённый эндпоинт, возвращает примеры постов.
+---
 
-**В этом варианте регистрации нет** — в базе предварительно создан пользователь:
-```
-username: admin
-password: admin123
-```
+# 📌 API Endpoints
 
-## Как запустить локально
-1. Скопируйте `.env.example` в `.env` и установите `SECRET_KEY`.
-2. Создайте виртуальное окружение:
-```bash
-python -m venv .venv
-source .venv/bin/activate  # на Windows: .venv\\Scripts\\activate
+Аутентификация
+
+## 👤 Регистрация пользователя
+
+### POST /auth/register
+
+Создаёт нового пользователя и сохраняет пароль в безопасном виде (Argon2 / bcrypt).
+
+Пример запроса
+
+{
+  "username": "alice",
+  "password": "secret123",
+  "email": "alice@example.com"
+}
+
+Ответ
+
+{
+  "message": "user_created",
+  "user": {
+    "username": "alice",
+    "created_at": "2025-12-03T01:03:13.870645+00:00"
+  }
+}
+
+---
+
+## Авторизация и выдача токена
+
+### POST /auth/signin
+
+При успешном входе сервер возвращает JWT токен.
+
+Запрос
+
+{
+  "username": "alice",
+  "password": "secret123"
+}
+
+Ответ
+
+{
+  "access_token": "<jwt_here>",
+  "token_type": "bearer"
+}
+
+---
+
+## Защищённый эндпоинт (JWT required)
+
+### GET /v1/items
+
+Доступ только при переданном действительном JWT в заголовке:
+
+Authorization: Bearer <your_token>
+
+Ответ
+
+{
+  "items": []
+}
+
+Если токен отсутствует или невалиден:
+
+### Ошибки
+
+401 — Missing token
+
+{
+  "error": "Token is missing"
+}
+
+401 — Token expired
+
+{
+  "error": "Token has expired"
+}
+
+404 — User not found
+
+{
+  "error": "User not found"
+}
+
+---
+
+## Создание нового Item
+
+### POST /v1/items
+
+Authorization: Bearer <token>
+Content-Type: application/json
+
+Пример тела
+
+{
+  "name": "Notebook",
+  "description": "Just a test item"
+}
+
+---
+
+# Защита от атак
+
+## SQL Injection (SQLi)
+
+Используется ORM SQLAlchemy:
+
+* никаких ручных SQL строк
+* автоматические параметризованные запросы
+
+Пример безопасного запроса:
+
+user = User.query.filter_by(username=username).first()
+
+---
+
+## Защита от XSS
+
+Применяются:
+
+* фильтрация HTML (bleach / html.escape)
+* очистка пользовательского ввода
+* запрет опасных тегов
+* CSP-заголовки
+
+Пример:
+
+safe_content = sanitize_html(comment)
+safe_text = sanitize_user_input(username)
+
+---
+
+## Защита аутентификации
+
+### JWT токены:
+
+* подпись HS256
+* срок действия: 24 часа
+* токен обязателен для всех защищённых API
+
+### Хэширование паролей:
+
+* Argon2 (или bcrypt)
+* соль генерируется автоматически
+* пароль никогда не хранится в открытом виде
+
+---
+
+# Security CI/CD Pipeline
+
+GitHub Actions автоматически проверяет безопасность проекта при каждом push/pull-request.
+
+## SAST (Static Application Security Testing)
+
+В пайплайне выполняется:
+
+* Bandit — статический анализ кода Python
+* Pylint — проверка стиля и потенциальных ошибок
+* Safety / pip-audit — проверка уязвимостей зависимостей
+
+## SCA (Software Composition Analysis)
+
+* OWASP Dependency Check — глубокий анализ зависимостей
+* pip-audit — CVE-сканирование Python пакетов
+
+## Container Security
+
+(Если Docker присутствует)
+
+* Trivy — проверка Docker-образов и зависимостей
+
+## Security Testing
+
+* pytest — базовые тесты
+* интеграционные curl-тесты в CI
+
+---
+
+# Отчёты безопасности
+
+## Bandit
+
+(пример скрина)
+
+<img width="516" src="https://github.com/user-attachments/assets/192a9d82-ebfb-4a9c-a663-8c3dce44978e"/>
+
+## 🛠 OWASP Dependency Check
+
+<img width="1911" src="https://github.com/user-attachments/assets/f42cc911-4b2c-4e72-9d26-2bd31cdb3f92"/>
+
+---
+
+#  Запуск проекта локально
+
 pip install -r requirements.txt
-```
-3. Запустите приложение:
-```bash
-python app.py
-```
-Сервер поднимется на `http://0.0.0.0:5000`.
+export FLASK_APP=app.py
+python3 app.py
 
-## Брief по безопасности (что реализовано)
-1. **Защита от SQL-инъекций**: все SQL-запросы выполняются с параметрами через `?` (плейсхолдеры) — это предотвращает инъекции.
-2. **Защита от XSS**: все данные, возвращаемые клиенту, проходят `bleach.clean()` для удаления потенциальных скриптов/HTML.
-3. **Аутентификация**: при логине выдается JWT (`HS256`) с коротким сроком жизни (по умолчанию 15 минут). При каждом защищённом вызове проверяется валидность токена.
-4. **Пароли**: пароли хранятся в виде bcrypt-хэшей (не в открытом виде).
+---
 
-## CI/CD
-В репозитории есть GitHub Actions workflow: `.github/workflows/ci.yml`.
-Workflow запускает:
-- flake8 (линтер)
-- bandit (SAST)
-- safety (SCA)
-- pytest (тесты)
+# Пример ручного тестирования
 
-## Скриншоты и отчёты
-После пуша в GitHub — откройте Actions -> выберите workflow -> и сделайте скриншоты. В отчётах bandit/safety будет видно результаты SAST/SCA.
+### Регистрация
 
-## Контрольные вопросы — короткие ответы
-1. **Почему bcrypt лучше SHA-256?** — bcrypt специально спроектирован для хеширования паролей: содержит настраиваемый параметр "cost" и устойчив к атакам по словарю/грубой силе, в отличие от быстрых крипто-хешей типа SHA-256.
-2. **Разница SAST vs DAST?** — SAST анализирует исходный код (статически) и находит потенциальные уязвимости; DAST тестирует развернутое приложение динамически (через HTTP) и может найти проблемы в runtime-конфигурации.
-3. **JWT: что внутри и как проверяется?** — JWT содержит заголовок, полезную нагрузку (claims) и подпись. Сервер проверяет подпись (с секретом) и проверяет срок действия (`exp`). Подлинность подтверждается корректной подписью.
-4. **Риски при отсутствии аудита зависимостей?** — уязвимости в сторонних пакетах могут дать атакующему возможность выполнить RCE, утечку данных, обход аутентификации и т.д.
+curl -X POST http://127.0.0.1:5000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"username":"alice","password":"secret123"}'
+
+### Логин
+
+curl -X POST http://127.0.0.1:5000/auth/signin \
+  -H "Content-Type: application/json" \
+  -d '{"username":"alice","password":"secret123"}'
+
+### Получение items
+
+curl -H "Authorization: Bearer <token>" \
+  http://127.0.0.1:5000/v1/items
 
 ---
