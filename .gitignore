@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.env
+secure_api.db
+.vscode/
